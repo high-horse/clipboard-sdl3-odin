@@ -73,9 +73,10 @@ and a desktop StatusNotifierItem host. Install GTK3 and enable your desktop's
 tray/status-area support. Some GNOME configurations need an appropriate shell
 extension. Restart the app after changing tray support.
 
-The app can fall back to SDL's tray backend. That backend may need AppIndicator
-runtime libraries and has simpler menu behavior. A missing search field,
-thumbnail, or separate trash button can indicate this fallback is active.
+The app falls back to SDL3's standard tray backend if the custom popup cannot
+be created. That backend may need AppIndicator runtime libraries and has simpler
+controls. The custom popup keeps search, thumbnails, delete buttons, and page
+navigation together without closing the menu when switching pages.
 If neither tray backend is available, use the main window; closing it exits.
 
 ## Resource readings are missing

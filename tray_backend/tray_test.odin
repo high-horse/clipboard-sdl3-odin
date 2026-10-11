@@ -28,3 +28,17 @@ thumbnail_pixels_survive_source_cleanup :: proc(t: ^testing.T) {
     testing.expect(t, pixels[0] == 25 && pixels[1] == 100 && pixels[2] == 200 && pixels[3] == 128)
     testing.expect(t, surface_pixbuf(nil) == nil)
 }
+
+@(test)
+notifier_icon_owns_network_order_pixels :: proc(t: ^testing.T) {
+    surface := sdl.CreateSurface(2, 1, .RGBA32)
+    if !testing.expect(t, surface != nil) { return }
+    _ = sdl.FillSurfaceRect(surface, nil, sdl.MapSurfaceRGBA(surface, 25, 100, 200, 128))
+    tray: Tray
+    set_notifier_icon(&tray, surface)
+    sdl.DestroySurface(surface)
+    defer delete(tray.icon_pixels)
+    testing.expect(t, tray.icon_width == 2 && tray.icon_height == 1)
+    testing.expect(t, len(tray.icon_pixels) == 8)
+    testing.expect(t, tray.icon_pixels[0] == 128 && tray.icon_pixels[1] == 25 && tray.icon_pixels[2] == 100 && tray.icon_pixels[3] == 200)
+}

@@ -106,6 +106,12 @@ make build
 ./bin/clipboard-manager
 ```
 
+STB image decoding source is bundled in `third_party/stb/`. Make automatically
+compiles it into `bin/native/stb_image.a` with the system C compiler and archiver.
+No STB setup script, download, sudo, or changes to the Odin installation are
+needed. Use `make build` on a fresh checkout; direct `odin run .` requires the
+local archive to have been built first (with `make bin/native/stb_image.a`).
+
 The output is `bin/clipboard-manager`, with `bin/noto_sans_collection/` beside
 it. The app resolves fonts relative to the executable, so launching from another
 working directory works, but moving the binary alone does not.

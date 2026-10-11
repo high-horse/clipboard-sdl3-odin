@@ -4,6 +4,7 @@ import "base:runtime"
 import "core:c"
 import "core:dynlib"
 import "core:strings"
+import sdl "vendor:sdl3"
 
 Gio :: struct {
     __handle: dynlib.Library,
@@ -21,6 +22,10 @@ Gio :: struct {
 }
 Glib :: struct {
     __handle: dynlib.Library,
+    main_context_iteration: proc "c" (rawptr, c.int) -> c.int,
+    variant_new_object_path: proc "c" (cstring) -> rawptr,
+    variant_new_int32: proc "c" (i32) -> rawptr,
+    variant_new_fixed_array: proc "c" (cstring, rawptr, c.size_t, c.size_t) -> rawptr,
     variant_new_string: proc "c" (cstring) -> rawptr,
     variant_new_boolean: proc "c" (c.int) -> rawptr,
     variant_new_uint32: proc "c" (u32) -> rawptr,
@@ -52,6 +57,7 @@ NOTIFIER_XML :: `<node><interface name="org.kde.StatusNotifierItem">
 <property name="IconName" type="s" access="read"/>
 <property name="IconThemePath" type="s" access="read"/>
 <property name="IconPixmap" type="a(iiay)" access="read"/>
+<property name="Menu" type="o" access="read"/>
 <property name="ItemIsMenu" type="b" access="read"/>
 <method name="Activate"><arg type="i" direction="in"/><arg type="i" direction="in"/></method>
 <method name="ContextMenu"><arg type="i" direction="in"/><arg type="i" direction="in"/></method>
@@ -91,15 +97,25 @@ watcher_appeared :: proc "c" (connection: rawptr, name, owner: cstring, userdata
 
 notifier_property :: proc "c" (connection: rawptr, sender, path, interface_name, property: cstring, error: rawptr, userdata: rawptr) -> rawptr {
     context = runtime.default_context()
+    tray := cast(^Tray)userdata
     switch string(property) {
     case "Category": return glib.variant_new_string("ApplicationStatus")
     case "Id": return glib.variant_new_string("odin-clipboard-manager")
     case "Title": return glib.variant_new_string("Clipboard Manager")
     case "Status": return glib.variant_new_string("Active")
-    case "IconName": return glib.variant_new_string("edit-paste")
+    case "IconName": return glib.variant_new_string("")
     case "IconThemePath": return glib.variant_new_string("")
-    case "IconPixmap": return glib.variant_new_array("(iiay)", nil, 0)
+    case "IconPixmap":
+        if len(tray.icon_pixels) == 0 { return glib.variant_new_array("(iiay)", nil, 0) }
+        fields := [3]rawptr{
+            glib.variant_new_int32(tray.icon_width),
+            glib.variant_new_int32(tray.icon_height),
+            glib.variant_new_fixed_array("y", raw_data(tray.icon_pixels), c.size_t(len(tray.icon_pixels)), 1),
+        }
+        images := [1]rawptr{glib.variant_new_tuple(raw_data(fields[:]), 3)}
+        return glib.variant_new_array("(iiay)", raw_data(images[:]), 1)
     case "WindowId": return glib.variant_new_uint32(0)
+    case "Menu": return glib.variant_new_object_path("/")
     case "ItemIsMenu": return glib.variant_new_boolean(0)
     }
     return nil
@@ -130,4 +146,25 @@ stop_notifier :: proc(tray: ^Tray) {
     if tray.registration != 0 { gio.dbus_connection_unregister_object(tray.native, tray.registration) }
     if tray.native != nil { objects.object_unref(tray.native) }
     delete(tray.activation_token)
+    delete(tray.icon_pixels)
+}
+
+// StatusNotifierItem pixmaps use bytes in network-order ARGB, independent of
+// the SDL surface format. Own a copy because callers release their surface.
+set_notifier_icon :: proc(tray: ^Tray, icon: ^sdl.Surface) {
+    if icon == nil || icon.w <= 0 || icon.h <= 0 { return }
+    tray.icon_width, tray.icon_height = icon.w, icon.h
+    tray.icon_pixels = make([]u8, int(icon.w)*int(icon.h)*4)
+    for y in 0..<icon.h {
+        for x in 0..<icon.w {
+            r, g, b, a: u8
+            if sdl.ReadSurfacePixel(icon, x, y, &r, &g, &b, &a) {
+                offset := (int(y)*int(icon.w)+int(x))*4
+                tray.icon_pixels[offset+0] = a
+                tray.icon_pixels[offset+1] = r
+                tray.icon_pixels[offset+2] = g
+                tray.icon_pixels[offset+3] = b
+            }
+        }
+    }
 }

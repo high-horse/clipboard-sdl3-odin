@@ -28,15 +28,22 @@ help:
 	@echo 'make arch / tarball Build Arch package / Linux tarball'
 	@echo 'Outputs: bin/packages/; options: VERSION, RELEASE, ODIN, ODIN_FLAGS'
 
-build:
+bin/native/stb_image.o: third_party/stb/stb_image.c third_party/stb/stb_image.h
+	mkdir -p bin/native
+	$(CC) $(CPPFLAGS) $(CFLAGS) -O2 -fPIC -c $< -o $@
+
+bin/native/stb_image.a: bin/native/stb_image.o
+	$(AR) rcs $@ $<
+
+build: bin/native/stb_image.a
 	mkdir -p bin
 	$(ODIN) build . -out:bin/clipboard-manager $(ODIN_FLAGS) -define:SQLITE3_SYSTEM_LIB=true -define:SQLITE3_DYNAMIC_LIB=true
 	$(PYTHON) packaging/package.py resources
 
-check:
+check: bin/native/stb_image.a
 	$(ODIN) check . -define:SQLITE3_SYSTEM_LIB=true -define:SQLITE3_DYNAMIC_LIB=true
 
-test:
+test: bin/native/stb_image.a
 	mkdir -p bin/tests
 	$(ODIN) test . -out:bin/tests/app-tests -define:SQLITE3_SYSTEM_LIB=true -define:SQLITE3_DYNAMIC_LIB=true
 	$(ODIN) test tray_backend -out:bin/tests/tray-tests

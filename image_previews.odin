@@ -4,7 +4,7 @@ import "core:c"
 import "core:fmt"
 import "core:strings"
 import sdl "vendor:sdl3"
-import stbi "vendor:stb/image"
+import stbi "local_stb"
 
 Image_Preview :: struct {
     hash: string,

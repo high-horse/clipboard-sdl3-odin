@@ -14,6 +14,8 @@ TrayPageCallback :: #type proc "c" (userdata: rawptr, delta: i32)
 TrayOpenCallback :: #type proc "c" (userdata: rawptr)
 Tray :: struct {
     native: rawptr,
+    icon_pixels: []u8,
+    icon_width, icon_height: i32,
     fallback: ^sdl.Tray,
     menu: ^TrayMenu,
     registration, watcher: u32,
@@ -142,7 +144,9 @@ init_native :: proc() -> bool {
 
 CreateTray :: proc(icon: ^sdl.Surface, tooltip: cstring) -> ^Tray {
     tray := new(Tray)
+    // Preserve the searchable popup and its persistent pagination controls.
     if init_native() && start_notifier(tray) {
+        set_notifier_icon(tray, icon)
         active_tray = tray
         return tray
     }
@@ -395,7 +399,9 @@ show_popup :: proc(tray: ^Tray) {
 }
 UpdateTrays :: proc() {
     if native_ready {
-        for i := 0; i < 32 && gtk.events_pending() != 0; i += 1 { gtk.main_iteration_do(0) }
+        // Pump GLib as well as GTK so D-Bus watcher callbacks run even
+        // before any popup window has received a GUI event.
+        for i := 0; i < 32 && glib.main_context_iteration(nil, 0) != 0; i += 1 {}
         if active_tray != nil && active_tray.open_requested {
             active_tray.open_requested = false
             show_popup(active_tray)
